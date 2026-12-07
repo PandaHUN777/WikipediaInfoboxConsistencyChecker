@@ -168,6 +168,10 @@ def _rule_ids(value: str) -> list[str]:
     for rule_id in ids:
         if rule_id in rules.RULE_TITLES:
             continue
+        if removed := rules.removed_rule_note(rule_id):
+            raise argparse.ArgumentTypeError(
+                f"{removed} -- delete it from --disable-rule"
+            )
         message = f"unknown rule ID '{rule_id}'"
         if close := difflib.get_close_matches(rule_id, rules.RULE_TITLES, n=1):
             message += f" -- did you mean '{close[0]}'?"

@@ -653,8 +653,9 @@ flagged:
 
 The former `missing_birthplace` rule was removed in v0.4: missing data
 isn't a consistency error. `--disable-rule missing_birthplace` or a
-`suppressions.json` entry naming it now stops the run with an "unknown
-rule ID" error; just delete it from your command or file.
+`suppressions.json` entry naming it now stops the run with an error
+saying `the rule 'missing_birthplace' was removed in v0.4 (missing data
+isn't a consistency error)`; just delete it from your command or file.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

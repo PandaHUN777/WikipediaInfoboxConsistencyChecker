@@ -86,6 +86,29 @@ def rule_title(rule_id):
     return RULE_TITLES.get(rule_id, rule_id)
 
 
+@dataclass(frozen=True)
+class RemovedRule:
+    """A rule ID that existed in an earlier version. Kept only so that
+    naming it (--disable-rule, suppressions.json) can explain what
+    happened instead of a bare "unknown rule ID"; it is still rejected."""
+
+    version: str
+    reason: str
+
+
+REMOVED_RULES: dict[str, RemovedRule] = {
+    "missing_birthplace": RemovedRule("v0.4", "missing data isn't a consistency error"),
+}
+
+
+def removed_rule_note(rule_id: str) -> str | None:
+    """Plain-language "was removed in ..." text for a removed rule ID,
+    or None if the ID was never removed."""
+    if (removed := REMOVED_RULES.get(rule_id)) is None:
+        return None
+    return f"the rule '{rule_id}' was removed in {removed.version} ({removed.reason})"
+
+
 @dataclass
 class Finding:
     """A single consistency-check result produced by a check_* rule.
