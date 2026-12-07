@@ -487,6 +487,36 @@ def test_recent_update_real_mihambo_active_no_finding(mihambo_params):
     assert "update_outdated" not in finding_ids(findings)
 
 
+def test_update_date_in_future_is_flagged():
+    params = {"status": "a", "update": "2. August 2026"}
+    findings = check(params)
+    finding = finding_by_id(findings, "update_date_in_future")
+    # High, not very high: an impossible value, but only page metadata.
+    assert finding.severity == "high"
+    assert finding.params == ["update"]
+    # A future update must not also be reported as outdated.
+    assert "update_outdated" not in finding_ids(findings)
+
+
+def test_update_date_in_future_corrupted_real_value_is_flagged():
+    # Issue #32's real-world hit: parse_date still reads the date out of
+    # this visibly corrupted value, so the future date is caught.
+    params = {"update": "„9. Januar 2027´6“"}
+    assert "update_date_in_future" in finding_ids(check(params))
+
+
+@pytest.mark.parametrize("update", ["1. August 2026", "2026-08", "2026", "2015"])
+def test_update_date_today_or_past_no_finding(update):
+    # A partial date only counts as future if it lies entirely after
+    # TODAY, so the current month/year is not flagged.
+    assert "update_date_in_future" not in finding_ids(check({"update": update}))
+
+
+def test_update_date_unparseable_no_finding():
+    params = {"update": "irgendwann"}
+    assert "update_date_in_future" not in finding_ids(check(params))
+
+
 # ---------------------------------------------------------------------
 # count_by_severity
 # ---------------------------------------------------------------------
