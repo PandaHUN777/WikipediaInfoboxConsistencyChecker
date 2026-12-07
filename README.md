@@ -737,6 +737,10 @@ documented there keeps working.
   — double-check the title's spelling and capitalization (only the first
   letter's case doesn't matter), or use the full
   article URL instead: `python main.py --check https://de.wikipedia.org/wiki/...`.
+  Redirects (e.g. an athlete's former name, or a common misspelling) are
+  not followed, so such a title ends in this message or in `No Infobox
+  Leichtathlet embedding found`: use the article's current title, as
+  shown at the top of the article after Wikipedia forwarded you there.
 * **`The term 'Leichtathlet' is not recognized as the name of a cmdlet,
   function, script file, or operable program`** (PowerShell; on a German
   Windows: „Der Begriff „Leichtathlet“ wird nicht als Name eines Cmdlets
