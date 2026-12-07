@@ -476,16 +476,16 @@ shows and fails on, without editing any code:
   on right now (to switch a rule off for good, suppress it instead, see
   [Suppressing False Positives](#suppressing-false-positives)).
   Separate several rule IDs with commas, or repeat the flag; `-` and
-  `_` are interchangeable (`missing-birthplace` works too). The rule ID
+  `_` are interchangeable (`update-outdated` works too). The rule ID
   is shown next to each finding in `--check` output (e.g.
-  `[LOW      ] missing_birthplace: ...`) and in the report's Rule column;
+  `[LOW      ] update_outdated: ...`) and in the report's Rule column;
   all of them are listed under [Severity Levels](#severity-levels). An
   unknown or mistyped rule ID stops the run before it starts, with a
   suggestion if it looks like a typo.
 
 ```sh
-python main.py --scan --fail-on high                                        # CI: only high and very high
-python main.py --check my_draft.wikitext --disable-rule missing_birthplace  # ignore one rule for now
+python main.py --scan --fail-on high                                     # CI: only high and very high
+python main.py --check my_draft.wikitext --disable-rule update_outdated  # ignore one rule for now
 python main.py --scan --fail-on medium --disable-rule update_outdated,nation_nonstandard_format
 ```
 
@@ -511,7 +511,7 @@ anywhere.
 1. Run a scan and open the report (`python main.py --scan --open`).
 2. Tick the checkbox in the first column ("Suppress") of each false
    positive. A text box appears next to it; optionally type why, e.g.
-   "Birthplace is unknown according to the sources". To switch a rule
+   "Disqualification, see talk page". To switch a rule
    off for every article, open the **Suppress whole rules** section at
    the bottom of the report and tick it there.
 3. Click **Save suppressions file…** in the bar at the bottom of the
@@ -550,7 +550,7 @@ yourself, e.g. to suppress a finding in a local draft checked with
 {
   "version": 1,
   "suppressions": [
-    {"rule_id": "missing_birthplace", "reason": "Not relevant for our project", "created": "2026-11-04"},
+    {"rule_id": "nation_nonstandard_format", "reason": "Not relevant for our project", "created": "2026-11-04"},
     {"rule_id": "update_outdated", "article": "my_draft.wikitext"},
     {"rule_id": "medal_count_mismatch", "article": "Usain Bolt", "fingerprint": "3f9a0c1b2d4e",
      "message": "Olympische Spiele: 8 individual medals listed, but the summary declares 9.",
@@ -618,7 +618,7 @@ enough.
 | **very high** | logical contradiction, virtually always an error (e.g. death date before birth date) |
 | **high** | strong indicator of an error, but theoretically explainable |
 | **medium** | implausible value, but could be a genuine edge case |
-| **low** | missing information or outdated data, more of a hint than an error |
+| **low** | non-standard formatting or outdated data, more of a hint than an error |
 
 Each rule has a stable, code-friendly `rule_id` (used in `--check` console
 output, `--disable-rule`, and `rules.RULE_TITLES`) plus a natural-language
@@ -649,8 +649,12 @@ flagged:
 | `status_code_spelled_out` | low | Status code spelled out instead of abbreviated |
 | `height_not_numeric` / `weight_not_numeric` | low | Height/weight is not a plain number |
 | `nation_nonstandard_format` | low | Nation field in a non-standard format |
-| `missing_birthplace` | low | Missing birthplace |
 | `update_outdated` | low | Outdated update despite active status |
+
+The former `missing_birthplace` rule was removed in v0.4: missing data
+isn't a consistency error. `--disable-rule missing_birthplace` or a
+`suppressions.json` entry naming it now stops the run with an "unknown
+rule ID" error; just delete it from your command or file.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -873,7 +877,8 @@ they exist to catch. Validated against a live sample of 500 articles
 findings total (0 very high, 65 high, 5 medium, 54 low), dominated by
 `missing_birthplace`, `update_outdated`, `medal_count_mismatch`, and
 `death_date_with_non_deceased_status` (31 real occurrences) -- none of
-which regressed after removing the window. No article in this particular
+which regressed after removing the window. (`missing_birthplace` has
+since been removed in v0.4, see [Severity Levels](#severity-levels).) No article in this particular
 sample happened to contain the specific out-of-range-year typo the issue
 describes (expected: it's a rare data-entry mistake, not a common pattern),
 so the fix itself is exercised directly by the regression tests in

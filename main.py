@@ -163,7 +163,7 @@ def _rule_ids(value: str) -> list[str]:
     if not all(ids):
         raise argparse.ArgumentTypeError(
             f"empty rule ID in '{value}' -- separate rule IDs with single "
-            "commas, e.g. missing_birthplace,update_outdated"
+            "commas, e.g. nation_nonstandard_format,update_outdated"
         )
     for rule_id in ids:
         if rule_id in rules.RULE_TITLES:
@@ -771,7 +771,7 @@ def main():
         metavar="RULE_ID[,RULE_ID...]",
         help="Don't run these rules for this run (comma-separated, and "
         "the flag can be repeated), e.g. --disable-rule "
-        "missing_birthplace,update_outdated. The rule ID is shown next to "
+        "nation_nonstandard_format,update_outdated. The rule ID is shown next to "
         "each finding in --check output and in the report's Rule column; "
         "the README lists all of them. Disabled findings never cause "
         "exit code 1",

@@ -78,7 +78,6 @@ RULE_TITLES = {
     "medal_count_mismatch": "Medal count mismatch",
     "medal_before_birth": "Medal year before birth",
     "medal_implausibly_young": "Implausibly young age at first medal",
-    "missing_birthplace": "Missing birthplace",
     "update_outdated": "Outdated update despite active status",
 }
 
@@ -649,22 +648,8 @@ def check_medal_year_before_birth(ctx):
 
 
 # ---------------------------------------------------------------------
-# Completeness / recency (low priority)
+# Recency (low priority)
 # ---------------------------------------------------------------------
-
-
-def check_missing_birthplace(ctx):
-    if not ctx.get("geburtsort") and not ctx.get("geburtsland"):
-        return [
-            Finding(
-                "missing_birthplace",
-                LOW,
-                "Neither birthplace (geburtsort) nor birth country "
-                "(geburtsland) is given.",
-                params=["geburtsort", "geburtsland"],
-            )
-        ]
-    return []
 
 
 def check_outdated_update_while_active(ctx):
@@ -720,7 +705,6 @@ CHECK_RULE_IDS: dict[Callable[[Context], list[Finding]], frozenset[str]] = {
     check_medal_year_before_birth: frozenset(
         {"medal_before_birth", "medal_implausibly_young"}
     ),
-    check_missing_birthplace: frozenset({"missing_birthplace"}),
     check_outdated_update_while_active: frozenset({"update_outdated"}),
 }
 
