@@ -215,8 +215,13 @@ def fetch_pages_content_and_categories(session, titles):
     trimmed, ...), so a requested "usain Bolt" comes back as "Usain
     Bolt". Rather than re-implementing MediaWiki's normalization rules,
     each requested title is resolved through the API's own 'normalized'
-    (from -> to) mapping. Redirects are not followed (no 'redirects'
-    parameter), so a redirect page resolves to itself, as before."""
+    (from -> to) mapping. When the
+    page's real title differs from the requested one, the entry also
+    carries it as "title" -- callers should use
+    entry.get("title", requested_title). Titles that are already
+    canonical (every --scan title) get no "title" key, so cache.json
+    entries look exactly as before. Redirects are not followed (no
+    'redirects' parameter), so a redirect page resolves to itself."""
     result = {}
     total = len(titles)
     done = 0
@@ -234,7 +239,8 @@ def fetch_pages_content_and_categories(session, titles):
         pages = query.get("pages", {})
         normalized = {n["from"]: n["to"] for n in query.get("normalized", [])}
         for title in batch:
-            page = pages.get(normalized.get(title, title))
+            real_title = normalized.get(title, title)
+            page = pages.get(real_title)
             if page is None or page.get("missing"):
                 continue
             revisions = page.get("revisions", [])
@@ -242,7 +248,10 @@ def fetch_pages_content_and_categories(session, titles):
                 continue
             wikitext = revisions[0]["slots"]["main"]["content"]
             categories = [c["title"] for c in page.get("categories", [])]
-            result[title] = {"wikitext": wikitext, "categories": categories}
+            entry = {"wikitext": wikitext, "categories": categories}
+            if real_title != title:
+                entry["title"] = real_title
+            result[title] = entry
         done += len(batch)
         print(f"{done}/{total} articles fetched")
     return result
