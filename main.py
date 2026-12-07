@@ -455,8 +455,12 @@ def run_check(
                 "no retrievable wikitext revision."
             )
             return EXIT_ERROR
-        wikitext = data[title]["wikitext"]
-        categories = data[title]["categories"]
+        page = data[title]
+        wikitext = page["wikitext"]
+        categories = page["categories"]
+        # Report under Wikipedia's spelling ("usain Bolt" -> "Usain
+        # Bolt"), so suppressions and JSON keys match a --scan's.
+        title = page.get("title", title)
 
     params = parse.parse_infobox_params(wikitext)
     if params is None:

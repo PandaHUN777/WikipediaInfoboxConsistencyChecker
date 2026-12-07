@@ -304,8 +304,11 @@ with a note (see the Note column above) shows it inline as
 `(Note: ...)` after the message, since there's no separate column on
 the console.
 
-The article-title form must match the exact spelling/capitalization of the
-Wikipedia page title; if you're unsure, copying the full URL from your
+The article-title form must match the spelling/capitalization of the
+Wikipedia page title. Like Wikipedia itself, the tool accepts a lowercase
+first letter (`usain Bolt`) and underscores instead of spaces, but any
+other letter's case must match exactly (`Usain bolt` is a different page
+title); if you're unsure, copying the full URL from your
 browser's address bar (second example) is the safer option since it
 sidesteps that matching entirely. Paste the URL exactly as your browser
 copies it: percent-encoded umlauts (`J%C3%BCrgen_Schult`), a section
@@ -732,8 +735,13 @@ documented there keeps working.
   work laptop). Ask your IT department, or try again on a private
   network/device.
 * **`Article '...' not found or has no retrievable wikitext revision.`**
-  — double-check the title's spelling/capitalization, or use the full
+  — double-check the title's spelling and capitalization (only the first
+  letter's case doesn't matter), or use the full
   article URL instead: `python main.py --check https://de.wikipedia.org/wiki/...`.
+  Redirects (e.g. an athlete's former name, or a common misspelling) are
+  not followed, so such a title ends in this message or in `No Infobox
+  Leichtathlet embedding found`: use the article's current title, as
+  shown at the top of the article after Wikipedia forwarded you there.
 * **`The term 'Leichtathlet' is not recognized as the name of a cmdlet,
   function, script file, or operable program`** (PowerShell; on a German
   Windows: „Der Begriff „Leichtathlet“ wird nicht als Name eines Cmdlets

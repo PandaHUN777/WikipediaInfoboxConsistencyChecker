@@ -130,6 +130,96 @@ def test_fetch_pages_progress_reflects_batch_size_not_successful_fetches(
     assert out == ["3/3 articles fetched"]
 
 
+def _fake_api_query_normalizing_titles(session, params, stop_when=None):
+    """Stand-in for fetch._api_query that mimics MediaWiki's title
+    normalization: pages come back under the normalized title, and
+    every changed title is listed in 'normalized' (from -> to). Only
+    "Usain Bolt" exists."""
+    normalized = []
+    for title in params["titles"].split("|"):
+        canonical = title.replace("_", " ").strip()
+        canonical = canonical[:1].upper() + canonical[1:]
+        if canonical != title:
+            normalized.append({"fromencoded": False, "from": title, "to": canonical})
+    pages = {
+        "Usain Bolt": {
+            "title": "Usain Bolt",
+            "revisions": [{"slots": {"main": {"content": "bolt wikitext"}}}],
+            "categories": [{"ns": 14, "title": "Kategorie:Sprinter"}],
+        }
+    }
+    return {"normalized": normalized, "pages": pages}
+
+
+@pytest.mark.parametrize("requested", ["usain Bolt", " Usain_Bolt ", "Usain Bolt"])
+def test_fetch_pages_keys_result_by_requested_title(monkeypatch, requested):
+    # Regression test for issue #110: the API answers under the
+    # normalized title, but callers look the result up by what they
+    # asked for.
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(object(), [requested])
+
+    assert list(result) == [requested]
+    assert result[requested]["wikitext"] == "bolt wikitext"
+    assert result[requested]["categories"] == ["Kategorie:Sprinter"]
+
+
+@pytest.mark.parametrize("requested", ["usain Bolt", " Usain_Bolt "])
+def test_fetch_pages_reports_real_title_of_normalized_request(monkeypatch, requested):
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(object(), [requested])
+
+    assert result[requested]["title"] == "Usain Bolt"
+
+
+def test_fetch_pages_adds_no_title_key_for_canonical_request(monkeypatch):
+    # Keeps --scan's cache.json entries exactly as before: their titles
+    # come from the API and are already canonical.
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(object(), ["Usain Bolt"])
+
+    assert "title" not in result["Usain Bolt"]
+
+
+def test_fetch_pages_nfc_normalizes_decomposed_umlauts(monkeypatch):
+    # MediaWiki NFC-normalizes titles without listing that under
+    # 'normalized', so a decomposed "u" + U+0308 must be composed before
+    # the request -- and the result still keyed by the original input.
+    decomposed = "Jürgen Schult"
+    sent = []
+
+    def fake_api_query(session, params, stop_when=None):
+        sent.append(params["titles"])
+        page = {
+            "title": "Jürgen Schult",
+            "revisions": [{"slots": {"main": {"content": "schult wikitext"}}}],
+            "categories": [],
+        }
+        return {"pages": {"Jürgen Schult": page}}
+
+    monkeypatch.setattr(fetch, "_api_query", fake_api_query)
+
+    result = fetch.fetch_pages_content_and_categories(object(), [decomposed])
+
+    assert sent == ["Jürgen Schult"]
+    assert result[decomposed]["wikitext"] == "schult wikitext"
+    assert result[decomposed]["title"] == "Jürgen Schult"
+
+
+def test_fetch_pages_resolves_several_spellings_of_the_same_page(monkeypatch):
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(
+        object(), ["Usain Bolt", "usain Bolt", "Jesse Owens"]
+    )
+
+    assert set(result) == {"Usain Bolt", "usain Bolt"}
+    assert result["Usain Bolt"] is not result["usain Bolt"]
+
+
 def test_fetch_pages_prints_nothing_for_empty_title_list(monkeypatch, capsys):
     monkeypatch.setattr(fetch, "_api_query", _fake_api_query_echoing_titles)
 
