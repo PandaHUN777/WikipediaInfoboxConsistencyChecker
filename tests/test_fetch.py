@@ -22,6 +22,51 @@ import requests
 import fetch
 
 
+def test_templates_exist_keys_batched_results_by_requested_title(monkeypatch):
+    queries = []
+    replies = [
+        {
+            "normalized": [{"from": "Vorlage:ger", "to": "Vorlage:Ger"}],
+            "pages": {"Vorlage:GER": {}, "Vorlage:Ger": {"missing": True}},
+        },
+        {
+            "normalized": [{"from": "weitsprung", "to": "Weitsprung"}],
+            "pages": {"Weitsprung": {}},
+        },
+    ]
+
+    def fake_api_query(session, params):
+        queries.append(params["titles"])
+        return replies[len(queries) - 1]
+
+    monkeypatch.setattr(fetch, "BATCH_SIZE", 2)
+    monkeypatch.setattr(fetch, "_api_query", fake_api_query)
+
+    assert fetch.templates_exist(
+        requests.Session(),
+        ["Vorlage:ger", "weitsprung", "unanswered", "Vorlage:GER", "Vorlage:ger"],
+    ) == {"Vorlage:ger": False, "Vorlage:GER": True, "weitsprung": True}
+    assert queries == ["Vorlage:GER|Vorlage:ger", "unanswered|weitsprung"]
+
+
+def test_templates_exist_sends_nfc_but_preserves_original_title(monkeypatch):
+    requested = "u\u0308bung"
+    sent = []
+
+    def fake_api_query(session, params):
+        sent.append(params["titles"])
+        return {
+            "normalized": [{"from": "übung", "to": "Übung"}],
+            "pages": {"Übung": {}},
+        }
+
+    monkeypatch.setattr(fetch, "_api_query", fake_api_query)
+
+    with requests.Session() as session:
+        assert fetch.templates_exist(session, [requested]) == {requested: True}
+    assert sent == ["übung"]
+
+
 @pytest.fixture
 def cache_file(tmp_path, monkeypatch):
     """Points fetch.CACHE_FILE at a throwaway path for the duration of

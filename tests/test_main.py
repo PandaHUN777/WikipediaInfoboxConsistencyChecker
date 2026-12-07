@@ -1480,6 +1480,35 @@ _NATION_AND_DISCIPLINE_WIKITEXT = (
 )
 
 
+@pytest.mark.parametrize(
+    ("field", "requested", "canonical", "finding"),
+    [
+        ("nation={{ger}}", "Vorlage:ger", "Vorlage:Ger", "nation_code_unknown"),
+        ("disziplin=blitzlauf", "blitzlauf", "Blitzlauf", "discipline_link_unknown"),
+    ],
+)
+def test_run_check_reports_missing_normalized_title(
+    monkeypatch, tmp_path, capsys, field, requested, canonical, finding
+):
+    path = tmp_path / "draft.wikitext"
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|geburtsort=Berlin|" + field + "}}",
+        encoding="utf-8",
+    )
+
+    def fake_api_query(session, params):
+        assert params["titles"] == requested
+        return {
+            "normalized": [{"from": requested, "to": canonical}],
+            "pages": {canonical: {"missing": True}},
+        }
+
+    monkeypatch.setattr(main.fetch, "_api_query", fake_api_query)
+
+    assert main.run_check(str(path)) == main.EXIT_FINDINGS
+    assert f"] {finding}:" in capsys.readouterr().out
+
+
 def _record_template_lookups(monkeypatch) -> list[list[str]]:
     lookups: list[list[str]] = []
 
