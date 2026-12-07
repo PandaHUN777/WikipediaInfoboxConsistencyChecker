@@ -66,7 +66,7 @@ def test_fingerprint_differs_between_rules_on_same_fields():
 
 
 def test_fingerprint_without_params_falls_back_to_message():
-    bare = Finding("missing_birthplace", "low", "m1")
+    bare = Finding("nation_nonstandard_format", "low", "m1")
     assert suppress.fingerprint(bare, {}) != suppress.fingerprint(
         replace(bare, message="m2"), {}
     )
@@ -112,7 +112,7 @@ def test_match_whole_rule_applies_to_every_article():
 
 
 def test_match_other_rule_does_not_match():
-    entry = Suppression("missing_birthplace")
+    entry = Suppression("nation_nonstandard_format")
     assert SuppressionStore([entry]).match("Athlete", FINDING, PARAMS) is None
 
 
@@ -134,7 +134,7 @@ def test_match_prefers_most_specific_entry():
 
 
 def test_partition_splits_active_and_suppressed():
-    other = Finding("missing_birthplace", "low", "no birthplace")
+    other = Finding("nation_nonstandard_format", "low", "non-standard nation")
     entry = Suppression(FINDING.rule_id, "Athlete")
     active, suppressed = SuppressionStore([entry]).partition(
         "Athlete", [FINDING, other], PARAMS
@@ -146,11 +146,11 @@ def test_partition_splits_active_and_suppressed():
 def test_suppressed_rules_only_lists_whole_rule_entries():
     store = SuppressionStore(
         [
-            Suppression("missing_birthplace"),
+            Suppression("nation_nonstandard_format"),
             Suppression("update_outdated", "Athlete"),
         ]
     )
-    assert store.suppressed_rules == {"missing_birthplace"}
+    assert store.suppressed_rules == {"nation_nonstandard_format"}
 
 
 # ---------------------------------------------------------------------
@@ -174,7 +174,7 @@ def test_load_valid_file(tmp_path):
         {
             "version": 1,
             "suppressions": [
-                {"rule_id": "missing_birthplace", "reason": "not needed"},
+                {"rule_id": "nation_nonstandard_format", "reason": "not needed"},
                 {
                     "rule_id": "medal_count_mismatch",
                     "article": "Usain Bolt",
@@ -187,7 +187,7 @@ def test_load_valid_file(tmp_path):
     )
     store = suppress.load(path)
     assert store.suppressions == [
-        Suppression("missing_birthplace", reason="not needed"),
+        Suppression("nation_nonstandard_format", reason="not needed"),
         Suppression(
             "medal_count_mismatch",
             "Usain Bolt",
@@ -210,16 +210,29 @@ def test_load_valid_file(tmp_path):
             {"suppressions": [{"rule_id": "bogus_rule"}]},
             "unknown rule ID 'bogus_rule'",
         ),
+        # Removed in v0.4 (issue #41); old files naming it must fail loudly.
         (
-            {"suppressions": [{"rule_id": "missing_birthplace", "articel": "X"}]},
+            {"suppressions": [{"rule_id": "missing_birthplace"}]},
+            "unknown rule ID 'missing_birthplace'",
+        ),
+        (
+            {
+                "suppressions": [
+                    {"rule_id": "nation_nonstandard_format", "articel": "X"}
+                ]
+            },
             "unknown field(s): articel",
         ),
         (
-            {"suppressions": [{"rule_id": "missing_birthplace", "article": 5}]},
+            {"suppressions": [{"rule_id": "nation_nonstandard_format", "article": 5}]},
             '"article" must be text',
         ),
         (
-            {"suppressions": [{"rule_id": "missing_birthplace", "fingerprint": "a"}]},
+            {
+                "suppressions": [
+                    {"rule_id": "nation_nonstandard_format", "fingerprint": "a"}
+                ]
+            },
             'has a "fingerprint" but no "article"',
         ),
     ],
@@ -255,7 +268,7 @@ def test_load_non_utf8_file_raises(tmp_path):
 
 def test_to_json_round_trip_after_adding_suppressions(tmp_path):
     path = tmp_path / "suppressions.json"
-    store = SuppressionStore([Suppression("missing_birthplace", reason="noise")])
+    store = SuppressionStore([Suppression("nation_nonstandard_format", reason="noise")])
     store.suppressions.append(
         Suppression(
             FINDING.rule_id,
@@ -276,7 +289,7 @@ def test_to_json_round_trip_after_adding_suppressions(tmp_path):
 def test_to_json_round_trip_after_removing_a_suppression(tmp_path):
     path = tmp_path / "suppressions.json"
     entry = Suppression(FINDING.rule_id, "Athlete")
-    store = SuppressionStore([Suppression("missing_birthplace"), entry])
+    store = SuppressionStore([Suppression("nation_nonstandard_format"), entry])
     path.write_text(store.to_json(), encoding="utf-8")
 
     store.suppressions.remove(entry)
@@ -286,5 +299,10 @@ def test_to_json_round_trip_after_removing_a_suppression(tmp_path):
 
 
 def test_to_json_leaves_out_empty_fields():
-    data = json.loads(SuppressionStore([Suppression("missing_birthplace")]).to_json())
-    assert data == {"version": 1, "suppressions": [{"rule_id": "missing_birthplace"}]}
+    data = json.loads(
+        SuppressionStore([Suppression("nation_nonstandard_format")]).to_json()
+    )
+    assert data == {
+        "version": 1,
+        "suppressions": [{"rule_id": "nation_nonstandard_format"}],
+    }

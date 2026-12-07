@@ -839,11 +839,12 @@ def test_run_scan_prints_severity_summary(monkeypatch, capsys, tmp_path):
             "Retired Athlete": {
                 # status='a' (active) with a career end given -- a
                 # "high" severity contradiction
-                # (career_end_despite_active). No birthplace
-                # given either, which also triggers a "low" severity
-                # missing_birthplace finding.
+                # (career_end_despite_active). The last update is
+                # also more than 5 years old, which triggers a "low"
+                # severity update_outdated finding.
                 "wikitext": (
-                    "{{Infobox Leichtathlet|status=a|karriereende=2020-01-01}}"
+                    "{{Infobox Leichtathlet|status=a|karriereende=2020-01-01"
+                    "|update=2015-01-01}}"
                 ),
                 "categories": [],
             }
@@ -976,10 +977,12 @@ def test_run_scan_done_line_ends_with_newline_before_next_output(
 # ---------------------------------------------------------------------
 
 # status='a' (active) with a career end -> one "high" finding
-# (career_end_despite_active); no birthplace -> one "low"
-# finding (missing_birthplace). No nation/disziplin, so run_check needs
-# no template-existence lookups (and so no network) for it.
-_HIGH_AND_LOW_WIKITEXT = "{{Infobox Leichtathlet|status=a|karriereende=2020-01-01}}"
+# (career_end_despite_active); an update more than 5 years old -> one
+# "low" finding (update_outdated). No nation/disziplin, so run_check
+# needs no template-existence lookups (and so no network) for it.
+_HIGH_AND_LOW_WIKITEXT = (
+    "{{Infobox Leichtathlet|status=a|karriereende=2020-01-01|update=2015-01-01}}"
+)
 
 
 def _stub_scan_with_high_and_low_findings(monkeypatch):
@@ -1147,7 +1150,7 @@ def test_run_check_fail_on_hides_findings_below_threshold(tmp_path, capsys):
     main.run_check(str(path), finding_filter=main.rules.FindingFilter(fail_on="high"))
     out = capsys.readouterr().out
     assert "career_end_despite_active" in out
-    assert "missing_birthplace" not in out
+    assert "update_outdated" not in out
     assert "Total findings: 1 (Very high: 0, High: 1, Medium: 0, Low: 0)" in out
 
 
@@ -1160,12 +1163,14 @@ def test_run_check_fail_on_none_still_shows_every_finding(tmp_path, capsys):
     out = capsys.readouterr().out
     assert result == main.EXIT_OK
     assert "career_end_despite_active" in out
-    assert "missing_birthplace" in out
+    assert "update_outdated" in out
 
 
 def test_run_check_only_low_findings_hidden_by_fail_on_exits_0(tmp_path, capsys):
     path = tmp_path / "draft.wikitext"
-    path.write_text("{{Infobox Leichtathlet|status=a}}", encoding="utf-8")
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|update=2015-01-01}}", encoding="utf-8"
+    )
     result = main.run_check(
         str(path), finding_filter=main.rules.FindingFilter(fail_on="medium")
     )
@@ -1187,7 +1192,7 @@ def test_run_scan_fail_on_hides_findings_in_report_and_summary(
     assert "Total findings: 1 (Very high: 0, High: 1, Medium: 0, Low: 0)" in out
     report_html = output.read_text(encoding="utf-8")
     assert _has_finding_row(report_html, "career_end_despite_active")
-    assert not _has_finding_row(report_html, "missing_birthplace")
+    assert not _has_finding_row(report_html, "update_outdated")
 
 
 @pytest.mark.parametrize(
@@ -1247,22 +1252,29 @@ def test_run_scan_report_write_failure_still_returns_2_with_fail_on(
 
 
 def test_rule_ids_type_splits_on_commas_and_strips_whitespace():
-    assert main._rule_ids("missing_birthplace, update_outdated") == [
-        "missing_birthplace",
+    assert main._rule_ids("nation_nonstandard_format, update_outdated") == [
+        "nation_nonstandard_format",
         "update_outdated",
     ]
 
 
 def test_rule_ids_type_accepts_hyphens_and_capitals():
-    assert main._rule_ids("Missing-Birthplace") == ["missing_birthplace"]
+    assert main._rule_ids("Update-Outdated") == ["update_outdated"]
 
 
 def test_rule_ids_type_rejects_unknown_id_with_suggestion():
     with pytest.raises(main.argparse.ArgumentTypeError) as exc_info:
-        main._rule_ids("missing_birthplac")
+        main._rule_ids("update_outdate")
     message = str(exc_info.value)
-    assert "unknown rule ID 'missing_birthplac'" in message
-    assert "did you mean 'missing_birthplace'?" in message
+    assert "unknown rule ID 'update_outdate'" in message
+    assert "did you mean 'update_outdated'?" in message
+
+
+def test_rule_ids_type_rejects_removed_missing_birthplace():
+    # Removed in v0.4 (issue #41); no compatibility alias is kept.
+    with pytest.raises(main.argparse.ArgumentTypeError) as exc_info:
+        main._rule_ids("missing_birthplace")
+    assert "unknown rule ID 'missing_birthplace'" in str(exc_info.value)
 
 
 def test_rule_ids_type_rejects_unknown_id_without_close_match():
@@ -1273,7 +1285,7 @@ def test_rule_ids_type_rejects_unknown_id_without_close_match():
     assert "did you mean" not in message
 
 
-@pytest.mark.parametrize("value", ["", "missing_birthplace,", "a,,b"])
+@pytest.mark.parametrize("value", ["", "update_outdated,", "a,,b"])
 def test_rule_ids_type_rejects_empty_items(value):
     with pytest.raises(main.argparse.ArgumentTypeError) as exc_info:
         main._rule_ids(value)
@@ -1288,7 +1300,7 @@ def test_disable_rule_repeated_flags_are_merged(monkeypatch):
             "main.py",
             "--scan",
             "--disable-rule",
-            "missing_birthplace,update_outdated",
+            "nation_nonstandard_format,update_outdated",
             "--disable-rule",
             "height_implausible",
             "--fail-on",
@@ -1300,7 +1312,7 @@ def test_disable_rule_repeated_flags_are_merged(monkeypatch):
     main.main()
     assert calls["finding_filter"] == main.rules.FindingFilter(
         disabled_rules=frozenset(
-            {"missing_birthplace", "update_outdated", "height_implausible"}
+            {"nation_nonstandard_format", "update_outdated", "height_implausible"}
         ),
         fail_on="high",
     )
@@ -1330,14 +1342,16 @@ def test_disable_rule_rejects_unknown_id_before_running(monkeypatch):
 
 def test_run_check_disabled_rule_is_not_printed_and_does_not_fail(tmp_path, capsys):
     path = tmp_path / "draft.wikitext"
-    path.write_text("{{Infobox Leichtathlet|status=a}}", encoding="utf-8")
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|update=2015-01-01}}", encoding="utf-8"
+    )
     finding_filter = main.rules.FindingFilter(
-        disabled_rules=frozenset({"missing_birthplace"})
+        disabled_rules=frozenset({"update_outdated"})
     )
     result = main.run_check(str(path), finding_filter=finding_filter)
     out = capsys.readouterr().out
     assert result == main.EXIT_OK
-    assert "] missing_birthplace:" not in out
+    assert "] update_outdated:" not in out
     assert "No findings." in out
 
 
@@ -1349,12 +1363,14 @@ def test_run_check_disabled_rule_is_not_run(monkeypatch, tmp_path):
         return []
 
     monkeypatch.setattr(
-        main.rules, "CHECK_RULE_IDS", {_spy_check: frozenset({"missing_birthplace"})}
+        main.rules, "CHECK_RULE_IDS", {_spy_check: frozenset({"update_outdated"})}
     )
     path = tmp_path / "draft.wikitext"
-    path.write_text("{{Infobox Leichtathlet|status=a}}", encoding="utf-8")
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|update=2015-01-01}}", encoding="utf-8"
+    )
     finding_filter = main.rules.FindingFilter(
-        disabled_rules=frozenset({"missing_birthplace"})
+        disabled_rules=frozenset({"update_outdated"})
     )
 
     main.run_check(str(path), finding_filter=finding_filter)
@@ -1391,7 +1407,7 @@ def test_run_scan_disabled_rule_is_left_out_of_report(monkeypatch, capsys, tmp_p
     # The disabled id itself is still named in the report's filter note
     # and its "Suppress whole rules" row, just not in a finding row.
     report_html = output.read_text(encoding="utf-8")
-    assert _has_finding_row(report_html, "missing_birthplace")
+    assert _has_finding_row(report_html, "update_outdated")
     assert not _has_finding_row(report_html, "career_end_despite_active")
 
 
@@ -1469,13 +1485,13 @@ def test_describe_filter_none_when_nothing_hidden(fail_on):
 def test_describe_filter_mentions_fail_on_and_sorted_disabled_rules():
     note = main._describe_filter(
         main.rules.FindingFilter(
-            disabled_rules=frozenset({"update_outdated", "missing_birthplace"}),
+            disabled_rules=frozenset({"update_outdated", "nation_nonstandard_format"}),
             fail_on="high",
         )
     )
     assert note == (
         "Filter active: showing only findings at or above 'high' severity "
-        "(--fail-on); hiding findings of rule(s) missing_birthplace, "
+        "(--fail-on); hiding findings of rule(s) nation_nonstandard_format, "
         "update_outdated (--disable-rule)."
     )
 
@@ -1560,7 +1576,7 @@ def test_cli_check_fail_on_hides_lower_findings_from_output(tmp_path):
     path.write_text(_HIGH_AND_LOW_WIKITEXT, encoding="utf-8")
     result = _run_cli("--check", str(path), "--fail-on", "high")
     assert "career_end_despite_active" in result.stdout
-    assert "missing_birthplace" not in result.stdout
+    assert "update_outdated" not in result.stdout
 
 
 def test_cli_check_clean_draft_exits_0_with_fail_on_low(tmp_path):
@@ -1588,15 +1604,17 @@ def test_cli_rejects_unknown_fail_on_severity_with_exit_2(tmp_path):
 
 
 def test_cli_rejects_unknown_rule_id_with_exit_2():
-    result = _run_cli("--check", "whatever", "--disable-rule", "missing-birthplac")
+    result = _run_cli("--check", "whatever", "--disable-rule", "update-outdate")
     assert result.returncode == 2
-    assert "did you mean 'missing_birthplace'?" in result.stderr
+    assert "did you mean 'update_outdated'?" in result.stderr
 
 
 def test_cli_check_disabling_the_only_firing_rule_exits_0(tmp_path):
     path = tmp_path / "draft.wikitext"
-    path.write_text("{{Infobox Leichtathlet|status=a}}", encoding="utf-8")
-    result = _run_cli("--check", str(path), "--disable-rule", "missing_birthplace")
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|update=2015-01-01}}", encoding="utf-8"
+    )
+    result = _run_cli("--check", str(path), "--disable-rule", "update_outdated")
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -1643,7 +1661,7 @@ def test_run_check_hides_suppressed_finding_and_prints_hint(tmp_path, capsys):
 
     out = capsys.readouterr().out
     assert "] career_end_despite_active:" not in out
-    assert "] missing_birthplace:" in out
+    assert "] update_outdated:" in out
     assert "Total findings: 1 (Very high: 0, High: 0, Medium: 0, Low: 1)" in out
     assert "1 suppressed finding(s) hidden" in out
     assert "--include-suppressed" in out
@@ -1653,7 +1671,7 @@ def test_run_check_hides_suppressed_finding_and_prints_hint(tmp_path, capsys):
 def test_run_check_suppressed_findings_never_cause_exit_1(tmp_path):
     _write_suppressions(
         {"rule_id": "career_end_despite_active", "article": "draft.wikitext"},
-        {"rule_id": "missing_birthplace", "article": "draft.wikitext"},
+        {"rule_id": "update_outdated", "article": "draft.wikitext"},
     )
     assert main.run_check(_high_and_low_draft(tmp_path)) == main.EXIT_OK
 
@@ -1665,7 +1683,7 @@ def test_run_check_include_suppressed_lists_them_marked(tmp_path, capsys):
             "article": "draft.wikitext",
             "reason": "known \x1b[2J case",
         },
-        {"rule_id": "missing_birthplace", "article": "draft.wikitext"},
+        {"rule_id": "update_outdated", "article": "draft.wikitext"},
     )
     finding_filter = main.rules.FindingFilter(include_suppressed=True)
 
@@ -1714,27 +1732,27 @@ def test_run_check_whole_rule_suppression_is_not_run(monkeypatch, tmp_path, caps
         return []
 
     monkeypatch.setattr(
-        main.rules, "CHECK_RULE_IDS", {_spy_check: frozenset({"missing_birthplace"})}
+        main.rules, "CHECK_RULE_IDS", {_spy_check: frozenset({"update_outdated"})}
     )
-    _write_suppressions({"rule_id": "missing_birthplace"})
+    _write_suppressions({"rule_id": "update_outdated"})
 
     main.run_check(_high_and_low_draft(tmp_path))
 
     assert called == []
     assert (
-        "not running rule(s) missing_birthplace (suppressed in suppressions.json)"
+        "not running rule(s) update_outdated (suppressed in suppressions.json)"
         in capsys.readouterr().out
     )
 
 
 def test_run_check_include_suppressed_runs_whole_rule_suppressions(tmp_path, capsys):
-    _write_suppressions({"rule_id": "missing_birthplace", "reason": "noise"})
+    _write_suppressions({"rule_id": "update_outdated", "reason": "noise"})
     finding_filter = main.rules.FindingFilter(include_suppressed=True)
 
     main.run_check(_high_and_low_draft(tmp_path), finding_filter=finding_filter)
 
     out = capsys.readouterr().out
-    assert "missing_birthplace: " in out
+    assert "update_outdated: " in out
     assert "(Suppressed: noise)" in out
     assert "not running rule(s)" not in out
 
@@ -1810,7 +1828,7 @@ def test_run_scan_moves_suppressed_findings_to_their_own_section(
     assert "1 suppressed finding(s) hidden" in out
     report_html = output.read_text(encoding="utf-8")
     main_table, suppressed_section = report_html.split('class="suppressed-section"')
-    assert _has_finding_row(main_table, "missing_birthplace")
+    assert _has_finding_row(main_table, "update_outdated")
     assert not _has_finding_row(main_table, "career_end_despite_active")
     assert _has_finding_row(suppressed_section, "career_end_despite_active")
     assert 'value="checked by hand"' in suppressed_section
@@ -1837,12 +1855,14 @@ def test_run_scan_include_suppressed_marks_them_in_main_table(
 
 
 def test_cli_check_suppressed_findings_exit_0(tmp_path):
-    _write_suppressions({"rule_id": "missing_birthplace"})
+    _write_suppressions({"rule_id": "update_outdated"})
     path = tmp_path / "draft.wikitext"
-    path.write_text("{{Infobox Leichtathlet|status=a}}", encoding="utf-8")
+    path.write_text(
+        "{{Infobox Leichtathlet|status=a|update=2015-01-01}}", encoding="utf-8"
+    )
     result = _run_cli("--check", str(path))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "not running rule(s) missing_birthplace" in result.stdout
+    assert "not running rule(s) update_outdated" in result.stdout
 
 
 # ---------------------------------------------------------------------
@@ -1976,7 +1996,7 @@ def test_run_check_writes_json_file(tmp_path):
     assert document["run"]["source"] == "local_file"
     assert [f["rule_id"] for f in document["findings"]] == [
         "career_end_despite_active",
-        "missing_birthplace",
+        "update_outdated",
     ]
     assert document["findings"][0]["article"] == "draft.wikitext"
     assert document["findings"][0]["article_url"] is None
@@ -2044,7 +2064,7 @@ def test_run_check_json_write_failure_returns_2(tmp_path, capsys):
 def test_run_scan_writes_json_file(monkeypatch, capsys, tmp_path):
     _stub_scan_with_high_and_low_findings(monkeypatch)
     _write_suppressions(
-        {"rule_id": "missing_birthplace", "article": "Retired Athlete", "reason": "r"}
+        {"rule_id": "update_outdated", "article": "Retired Athlete", "reason": "r"}
     )
     path, json_output = _json_file(tmp_path)
 

@@ -80,18 +80,18 @@
       "suppression": null
     },
     {
-      "id": "d080db7d8426",
-      "rule_id": "missing_birthplace",
-      "rule_title": "Missing birthplace",
+      "id": "fb7a7dcf2d7a",
+      "rule_id": "nation_nonstandard_format",
+      "rule_title": "Nation field in a non-standard format",
       "severity": "low",
-      "message": "No birthplace.",
+      "message": "Nation is not a country code.",
       "note": null,
       "article": "Usain Bolt",
       "article_url": "https://de.wikipedia.org/wiki/Usain_Bolt",
       "params": [
-        "geburtsort"
+        "nation"
       ],
-      "fingerprint": "e0df7d07d8d7",
+      "fingerprint": "560a7ee84afe",
       "suppression": null
     }
   ],
