@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import unicodedata
+from collections.abc import Iterable
 from typing import Any
 
 import requests
@@ -263,21 +264,31 @@ def fetch_pages_content_and_categories(session, titles):
     return result
 
 
-def templates_exist(session, template_titles):
-    """Checks, for a list of template titles (e.g. 'Vorlage:GER'), whether
-    the page exists. Returns {title: bool}. Mirrors the {{#ifexist:}}
-    check that the infobox itself performs for the 'nation' field."""
+def templates_exist(
+    session: requests.Session, template_titles: Iterable[str]
+) -> dict[str, bool]:
+    """Return existence by requested title, after MediaWiki normalizes it.
+
+    Mirrors the infobox's {{#ifexist:}} checks. Titles absent from the API
+    response stay absent here: there is no evidence that they are missing.
+    """
     unique_titles = sorted(set(template_titles))
     exists = {}
     for i in range(0, len(unique_titles), BATCH_SIZE):
         batch = unique_titles[i : i + BATCH_SIZE]
+        # MediaWiki applies NFC silently, before reporting any title changes.
+        nfc_titles = {title: unicodedata.normalize("NFC", title) for title in batch}
         params = {
             "action": "query",
-            "titles": "|".join(batch),
+            "titles": "|".join(nfc_titles.values()),
         }
         query = _api_query(session, params)
-        for title, page in query.get("pages", {}).items():
-            exists[title] = not page.get("missing", False)
+        pages = query.get("pages", {})
+        normalized = {n["from"]: n["to"] for n in query.get("normalized", [])}
+        for title, nfc_title in nfc_titles.items():
+            page = pages.get(normalized.get(nfc_title, nfc_title))
+            if page is not None:
+                exists[title] = not page.get("missing", False)
     return exists
 
 
