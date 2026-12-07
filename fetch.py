@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import time
+import unicodedata
 from typing import Any
 
 import requests
@@ -215,7 +216,10 @@ def fetch_pages_content_and_categories(session, titles):
     trimmed, ...), so a requested "usain Bolt" comes back as "Usain
     Bolt". Rather than re-implementing MediaWiki's normalization rules,
     each requested title is resolved through the API's own 'normalized'
-    (from -> to) mapping. When the
+    (from -> to) mapping. The one exception is Unicode NFC normalization
+    (a decomposed "u" + combining diaeresis becoming "ü", as some macOS
+    input produces): the API applies it silently, without a 'normalized'
+    entry, so titles are NFC-normalized here before being sent. When the
     page's real title differs from the requested one, the entry also
     carries it as "title" -- callers should use
     entry.get("title", requested_title). Titles that are already
@@ -227,9 +231,10 @@ def fetch_pages_content_and_categories(session, titles):
     done = 0
     for i in range(0, len(titles), BATCH_SIZE):
         batch = titles[i : i + BATCH_SIZE]
+        nfc_titles = {title: unicodedata.normalize("NFC", title) for title in batch}
         params = {
             "action": "query",
-            "titles": "|".join(batch),
+            "titles": "|".join(nfc_titles[title] for title in batch),
             "prop": "revisions|categories",
             "rvprop": "content",
             "rvslots": "main",
@@ -239,7 +244,8 @@ def fetch_pages_content_and_categories(session, titles):
         pages = query.get("pages", {})
         normalized = {n["from"]: n["to"] for n in query.get("normalized", [])}
         for title in batch:
-            real_title = normalized.get(title, title)
+            nfc_title = nfc_titles[title]
+            real_title = normalized.get(nfc_title, nfc_title)
             page = pages.get(real_title)
             if page is None or page.get("missing"):
                 continue
