@@ -641,6 +641,56 @@ def test_run_check_resolves_percent_encoded_url_before_fetching(monkeypatch):
     assert seen["titles"] == ["Jürgen Schult"]
 
 
+def _fake_api_query_normalizing_usain_bolt(session, params, stop_when=None):
+    """Stand-in for fetch._api_query that answers like MediaWiki does
+    for a non-canonical spelling: the page comes back under its
+    normalized title "Usain Bolt", with a 'normalized' (from -> to)
+    entry for the requested title."""
+    with open(
+        os.path.join(FIXTURES_DIR, "usain_bolt.wikitext"), encoding="utf-8"
+    ) as fh:
+        wikitext = fh.read()
+    requested = params["titles"]
+    normalized = []
+    if requested != "Usain Bolt":
+        normalized.append({"fromencoded": False, "from": requested, "to": "Usain Bolt"})
+    page = {
+        "title": "Usain Bolt",
+        "revisions": [{"slots": {"main": {"content": wikitext}}}],
+        "categories": [],
+    }
+    return {"normalized": normalized, "pages": {"Usain Bolt": page}}
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "Usain Bolt",
+        "usain Bolt",
+        "https://de.wikipedia.org/wiki/usain_Bolt",
+        "https://de.wikipedia.org/wiki/_Usain_Bolt_",
+    ],
+)
+def test_run_check_finds_article_under_normalized_title(monkeypatch, capsys, target):
+    # Regression test for issue #110: MediaWiki uppercases the first
+    # letter and trims underscores, so the fetch result must still be
+    # found under the title the user typed.
+    monkeypatch.setattr(main.fetch, "get_session", lambda: object())
+    monkeypatch.setattr(
+        main.fetch, "_api_query", _fake_api_query_normalizing_usain_bolt
+    )
+    monkeypatch.setattr(
+        main.fetch, "templates_exist", lambda session, titles: {t: True for t in titles}
+    )
+
+    result = main.run_check(target)
+
+    assert result != main.EXIT_ERROR
+    out = capsys.readouterr().out
+    assert "not found" not in out
+    assert "No Infobox Leichtathlet embedding found" not in out
+
+
 def test_run_check_escapes_control_characters_from_decoded_url_title(
     monkeypatch, capsys
 ):
