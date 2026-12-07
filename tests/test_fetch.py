@@ -160,9 +160,53 @@ def test_fetch_pages_keys_result_by_requested_title(monkeypatch, requested):
 
     result = fetch.fetch_pages_content_and_categories(object(), [requested])
 
-    assert result == {
-        requested: {"wikitext": "bolt wikitext", "categories": ["Kategorie:Sprinter"]}
-    }
+    assert list(result) == [requested]
+    assert result[requested]["wikitext"] == "bolt wikitext"
+    assert result[requested]["categories"] == ["Kategorie:Sprinter"]
+
+
+@pytest.mark.parametrize("requested", ["usain Bolt", " Usain_Bolt "])
+def test_fetch_pages_reports_real_title_of_normalized_request(monkeypatch, requested):
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(object(), [requested])
+
+    assert result[requested]["title"] == "Usain Bolt"
+
+
+def test_fetch_pages_adds_no_title_key_for_canonical_request(monkeypatch):
+    # Keeps --scan's cache.json entries exactly as before: their titles
+    # come from the API and are already canonical.
+    monkeypatch.setattr(fetch, "_api_query", _fake_api_query_normalizing_titles)
+
+    result = fetch.fetch_pages_content_and_categories(object(), ["Usain Bolt"])
+
+    assert "title" not in result["Usain Bolt"]
+
+
+def test_fetch_pages_nfc_normalizes_decomposed_umlauts(monkeypatch):
+    # MediaWiki NFC-normalizes titles without listing that under
+    # 'normalized', so a decomposed "u" + U+0308 must be composed before
+    # the request -- and the result still keyed by the original input.
+    decomposed = "Jürgen Schult"
+    sent = []
+
+    def fake_api_query(session, params, stop_when=None):
+        sent.append(params["titles"])
+        page = {
+            "title": "Jürgen Schult",
+            "revisions": [{"slots": {"main": {"content": "schult wikitext"}}}],
+            "categories": [],
+        }
+        return {"pages": {"Jürgen Schult": page}}
+
+    monkeypatch.setattr(fetch, "_api_query", fake_api_query)
+
+    result = fetch.fetch_pages_content_and_categories(object(), [decomposed])
+
+    assert sent == ["Jürgen Schult"]
+    assert result[decomposed]["wikitext"] == "schult wikitext"
+    assert result[decomposed]["title"] == "Jürgen Schult"
 
 
 def test_fetch_pages_resolves_several_spellings_of_the_same_page(monkeypatch):

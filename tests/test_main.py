@@ -2168,3 +2168,67 @@ def test_cli_check_json_file(tmp_path):
     assert result.returncode == main.EXIT_FINDINGS, result.stderr
     assert "Checking '" in result.stdout
     assert json.loads(path.read_text(encoding="utf-8"))["summary"]["findings"] == 2
+
+
+# ---------------------------------------------------------------------
+# Titles MediaWiki normalizes (issue #110): everything downstream of the
+# fetch uses the page's real title, not the spelling typed for --check.
+# ---------------------------------------------------------------------
+
+
+def _use_api_normalizing_to_retired_athlete(monkeypatch) -> None:
+    """Fakes fetch._api_query like MediaWiki answering a request for
+    any spelling of "Retired Athlete": the page comes back under its
+    real title, with a 'normalized' entry if the spelling differed."""
+
+    def fake_api_query(session, params, stop_when=None):
+        requested = params["titles"]
+        normalized = []
+        if requested != "Retired Athlete":
+            normalized.append({"from": requested, "to": "Retired Athlete"})
+        page = {
+            "title": "Retired Athlete",
+            "revisions": [{"slots": {"main": {"content": _HIGH_AND_LOW_WIKITEXT}}}],
+            "categories": [],
+        }
+        return {"normalized": normalized, "pages": {"Retired Athlete": page}}
+
+    monkeypatch.setattr(main.fetch, "get_session", lambda: object())
+    monkeypatch.setattr(main.fetch, "_api_query", fake_api_query)
+
+
+def test_run_check_prints_real_title_for_normalized_input(monkeypatch, capsys):
+    _use_api_normalizing_to_retired_athlete(monkeypatch)
+
+    main.run_check("retired_Athlete")
+
+    out = capsys.readouterr().out
+    assert "=== Retired Athlete ===" in out
+    assert "=== retired" not in out
+
+
+def test_run_check_applies_suppression_for_real_title(monkeypatch, capsys):
+    _use_api_normalizing_to_retired_athlete(monkeypatch)
+    _write_suppressions(
+        {"rule_id": "career_end_despite_active", "article": "Retired Athlete"}
+    )
+
+    main.run_check("retired Athlete")
+
+    out = capsys.readouterr().out
+    assert "] career_end_despite_active:" not in out
+    assert "1 suppressed finding(s) hidden" in out
+
+
+def test_run_check_json_uses_real_title(monkeypatch, tmp_path):
+    _use_api_normalizing_to_retired_athlete(monkeypatch)
+    path, json_output = _json_file(tmp_path)
+
+    main.run_check("retired Athlete", json_output=json_output)
+
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert document["run"]["target"] == "retired Athlete"
+    assert {f["article"] for f in document["findings"]} == {"Retired Athlete"}
+    assert document["findings"][0]["article_url"] == (
+        "https://de.wikipedia.org/wiki/Retired_Athlete"
+    )
