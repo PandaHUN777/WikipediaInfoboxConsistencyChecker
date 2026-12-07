@@ -61,6 +61,7 @@ RULE_TITLES = {
     "death_date_before_birth_date": "Death date before birth date",
     "birth_date_in_future": "Birth date in the future",
     "death_date_in_future": "Death date in the future",
+    "update_date_in_future": "Update date in the future",
     "career_end_before_birth_date": "Career end before birth date",
     "career_end_despite_active": "Career end given despite active status",
     "implausible_age_at_death": "Implausible age at death",
@@ -280,6 +281,8 @@ _DATE_BEFORE_BIRTH_CHECKS: tuple[tuple[str, str, str, str], ...] = (
 _FUTURE_DATE_CHECKS: tuple[tuple[str, str, str, str], ...] = (
     ("birth_date_in_future", VERY_HIGH, "geburtstag", "Birth date"),
     ("death_date_in_future", VERY_HIGH, "sterbedatum", "Death date"),
+    # Only page metadata, so high rather than very high.
+    ("update_date_in_future", HIGH, "update", "Update date"),
 )
 
 
