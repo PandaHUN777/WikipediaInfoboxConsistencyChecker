@@ -208,7 +208,15 @@ def fetch_pages_content_and_categories(session, titles):
     fetched") so a large --scan run shows visible activity instead of
     appearing to hang during its several-minutes-long, deliberately
     throttled fetch loop. Returns {title: {"wikitext": str,
-    "categories": [str]}}."""
+    "categories": [str]}}, keyed by the titles exactly as requested.
+
+    The API answers under the page's normalized title (first letter
+    uppercased, underscores turned into spaces, surrounding whitespace
+    trimmed, ...), so a requested "usain Bolt" comes back as "Usain
+    Bolt". Rather than re-implementing MediaWiki's normalization rules,
+    each requested title is resolved through the API's own 'normalized'
+    (from -> to) mapping. Redirects are not followed (no 'redirects'
+    parameter), so a redirect page resolves to itself, as before."""
     result = {}
     total = len(titles)
     done = 0
@@ -223,8 +231,11 @@ def fetch_pages_content_and_categories(session, titles):
             "cllimit": "max",
         }
         query = _api_query(session, params)
-        for title, page in query.get("pages", {}).items():
-            if page.get("missing"):
+        pages = query.get("pages", {})
+        normalized = {n["from"]: n["to"] for n in query.get("normalized", [])}
+        for title in batch:
+            page = pages.get(normalized.get(title, title))
+            if page is None or page.get("missing"):
                 continue
             revisions = page.get("revisions", [])
             if not revisions:
