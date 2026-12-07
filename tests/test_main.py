@@ -1271,10 +1271,23 @@ def test_rule_ids_type_rejects_unknown_id_with_suggestion():
 
 
 def test_rule_ids_type_rejects_removed_missing_birthplace():
-    # Removed in v0.4 (issue #41); no compatibility alias is kept.
+    # Removed in v0.4 (issue #41); no compatibility alias is kept, but
+    # the error says why and how to fix it.
     with pytest.raises(main.argparse.ArgumentTypeError) as exc_info:
-        main._rule_ids("missing_birthplace")
-    assert "unknown rule ID 'missing_birthplace'" in str(exc_info.value)
+        main._rule_ids("Missing-Birthplace")
+    message = str(exc_info.value)
+    assert message == (
+        "the rule 'missing_birthplace' was removed in v0.4 (missing data "
+        "isn't a consistency error) -- delete it from --disable-rule"
+    )
+
+
+def test_rule_ids_type_typo_of_removed_id_gets_generic_message():
+    with pytest.raises(main.argparse.ArgumentTypeError) as exc_info:
+        main._rule_ids("missing_birthplac")
+    message = str(exc_info.value)
+    assert "unknown rule ID 'missing_birthplac'" in message
+    assert "was removed" not in message
 
 
 def test_rule_ids_type_rejects_unknown_id_without_close_match():
@@ -1609,6 +1622,14 @@ def test_cli_rejects_unknown_rule_id_with_exit_2():
     assert "did you mean 'update_outdated'?" in result.stderr
 
 
+def test_cli_rejects_removed_rule_id_with_exit_2_and_explanation():
+    result = _run_cli("--check", "whatever", "--disable-rule", "missing_birthplace")
+    assert result.returncode == 2
+    assert "the rule 'missing_birthplace' was removed in v0.4" in result.stderr
+    assert "delete it from --disable-rule" in result.stderr
+    assert "unknown rule ID" not in result.stderr
+
+
 def test_cli_check_disabling_the_only_firing_rule_exits_0(tmp_path):
     path = tmp_path / "draft.wikitext"
     path.write_text(
@@ -1863,6 +1884,15 @@ def test_cli_check_suppressed_findings_exit_0(tmp_path):
     result = _run_cli("--check", str(path))
     assert result.returncode == 0, result.stdout + result.stderr
     assert "not running rule(s) update_outdated" in result.stdout
+
+
+def test_cli_check_suppression_of_removed_rule_exits_2_with_explanation(tmp_path):
+    _write_suppressions({"rule_id": "missing_birthplace"})
+    result = _run_cli("--check", _high_and_low_draft(tmp_path))
+    output = result.stdout + result.stderr
+    assert result.returncode == 2, output
+    assert "the rule 'missing_birthplace' was removed in v0.4" in output
+    assert "delete this entry from suppressions.json" in output
 
 
 # ---------------------------------------------------------------------

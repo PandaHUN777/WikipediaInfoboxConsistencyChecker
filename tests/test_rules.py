@@ -453,7 +453,7 @@ def test_medal_years_real_bolt_plausible_no_finding(bolt_params):
 def test_missing_birthplace_is_not_flagged():
     # Missing data isn't a consistency error; the former
     # missing_birthplace rule was removed in v0.4 (issue #41).
-    assert check({"status": "a"}) == []
+    assert "missing_birthplace" not in finding_ids(check({"status": "a"}))
     assert "missing_birthplace" not in rules.RULE_TITLES
 
 

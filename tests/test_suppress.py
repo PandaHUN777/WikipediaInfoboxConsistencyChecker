@@ -210,10 +210,17 @@ def test_load_valid_file(tmp_path):
             {"suppressions": [{"rule_id": "bogus_rule"}]},
             "unknown rule ID 'bogus_rule'",
         ),
-        # Removed in v0.4 (issue #41); old files naming it must fail loudly.
+        # Removed in v0.4 (issue #41); old files naming it must fail
+        # loudly, but say why and how to fix it.
         (
             {"suppressions": [{"rule_id": "missing_birthplace"}]},
-            "unknown rule ID 'missing_birthplace'",
+            "entry 1: the rule 'missing_birthplace' was removed in v0.4 "
+            "(missing data isn't a consistency error) -- delete this entry "
+            "from suppressions.json",
+        ),
+        (
+            {"suppressions": [{"rule_id": "missing_birthplac"}]},
+            "unknown rule ID 'missing_birthplac'",
         ),
         (
             {
