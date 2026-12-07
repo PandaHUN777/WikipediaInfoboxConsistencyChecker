@@ -16,7 +16,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from rules import RULE_TITLES, Finding
+from rules import RULE_TITLES, Finding, removed_rule_note
 
 SUPPRESSIONS_FILENAME = "suppressions.json"
 FORMAT_VERSION = 1
@@ -149,6 +149,10 @@ def _parse_entry(entry: object, index: int) -> Suppression:
     rule_id = entry.get("rule_id", "").strip()
     if not rule_id:
         raise ValueError(f'{where} has no "rule_id"')
+    if removed := removed_rule_note(rule_id):
+        raise ValueError(
+            f"{where}: {removed} -- delete this entry from suppressions.json"
+        )
     if rule_id not in RULE_TITLES:
         raise ValueError(
             f"{where} names an unknown rule ID '{rule_id}' (see the list of "

@@ -80,13 +80,35 @@ RULE_TITLES = {
     "medal_count_mismatch": "Medal count mismatch",
     "medal_before_birth": "Medal year before birth",
     "medal_implausibly_young": "Implausibly young age at first medal",
-    "missing_birthplace": "Missing birthplace",
     "update_outdated": "Outdated update despite active status",
 }
 
 
 def rule_title(rule_id):
     return RULE_TITLES.get(rule_id, rule_id)
+
+
+@dataclass(frozen=True)
+class RemovedRule:
+    """A rule ID that existed in an earlier version. Kept only so that
+    naming it (--disable-rule, suppressions.json) can explain what
+    happened instead of a bare "unknown rule ID"; it is still rejected."""
+
+    version: str
+    reason: str
+
+
+REMOVED_RULES: dict[str, RemovedRule] = {
+    "missing_birthplace": RemovedRule("v0.4", "missing data isn't a consistency error"),
+}
+
+
+def removed_rule_note(rule_id: str) -> str | None:
+    """Plain-language "was removed in ..." text for a removed rule ID,
+    or None if the ID was never removed."""
+    if (removed := REMOVED_RULES.get(rule_id)) is None:
+        return None
+    return f"the rule '{rule_id}' was removed in {removed.version} ({removed.reason})"
 
 
 @dataclass
@@ -669,22 +691,8 @@ def check_medal_year_before_birth(ctx):
 
 
 # ---------------------------------------------------------------------
-# Completeness / recency (low priority)
+# Recency (low priority)
 # ---------------------------------------------------------------------
-
-
-def check_missing_birthplace(ctx):
-    if not ctx.get("geburtsort") and not ctx.get("geburtsland"):
-        return [
-            Finding(
-                "missing_birthplace",
-                LOW,
-                "Neither birthplace (geburtsort) nor birth country "
-                "(geburtsland) is given.",
-                params=["geburtsort", "geburtsland"],
-            )
-        ]
-    return []
 
 
 def check_outdated_update_while_active(ctx):
@@ -740,7 +748,6 @@ CHECK_RULE_IDS: dict[Callable[[Context], list[Finding]], frozenset[str]] = {
     check_medal_year_before_birth: frozenset(
         {"medal_before_birth", "medal_implausibly_young"}
     ),
-    check_missing_birthplace: frozenset({"missing_birthplace"}),
     check_outdated_update_while_active: frozenset({"update_outdated"}),
 }
 

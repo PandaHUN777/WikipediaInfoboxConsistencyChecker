@@ -21,7 +21,7 @@ from suppress import Suppression, SuppressionStore
 SNAPSHOT = Path(__file__).parent / "fixtures" / "json_report_snapshot.json"
 FIXED_TIME = datetime(2026, 11, 15, 12, 0, 0, tzinfo=UTC)
 
-BOLT_PARAMS = {"geburtsort": "", "status": "z", "sterbedatum": ""}
+BOLT_PARAMS = {"nation": "Jamaika", "status": "z", "sterbedatum": ""}
 OWENS_PARAMS = {
     "status": "v",
     "medaillen": "{{Medaillen Sommersport|...}}",
@@ -40,7 +40,12 @@ def _sample() -> tuple[dict[str, list[Finding]], SuppressionView]:
     """A small, deterministic run: one article with findings of several
     severities, one with a suppressed finding, and one clean article."""
     bolt_findings = [
-        Finding("missing_birthplace", rules.LOW, "No birthplace.", ["geburtsort"]),
+        Finding(
+            "nation_nonstandard_format",
+            rules.LOW,
+            "Nation is not a country code.",
+            ["nation"],
+        ),
     ]
     owens_findings = [
         Finding(
@@ -121,7 +126,7 @@ def test_finding_fields():
 def test_finding_without_note_has_null_note():
     document = _document()
     entry = next(
-        f for f in document["findings"] if f["rule_id"] == "missing_birthplace"
+        f for f in document["findings"] if f["rule_id"] == "nation_nonstandard_format"
     )
     assert entry["note"] is None
 
@@ -182,7 +187,7 @@ def test_articles_list_includes_clean_articles():
 
 def test_run_section_records_filter():
     finding_filter = rules.FindingFilter(
-        disabled_rules=frozenset({"missing_birthplace"}),
+        disabled_rules=frozenset({"nation_nonstandard_format"}),
         fail_on=rules.HIGH,
         include_suppressed=True,
     )
@@ -191,7 +196,7 @@ def test_run_section_records_filter():
         suppressed_rules=frozenset({"update_outdated"}),
     )["run"]
     assert run["fail_on"] == rules.HIGH
-    assert run["disabled_rules"] == ["missing_birthplace"]
+    assert run["disabled_rules"] == ["nation_nonstandard_format"]
     assert run["suppressed_rules"] == ["update_outdated"]
     assert run["include_suppressed"] is True
 
@@ -205,7 +210,9 @@ def test_local_file_has_no_article_urls():
 def test_article_urls_are_url_encoded():
     # Regression for #85: ?, % and & used to end up unencoded.
     title = "Wer wird Millionär? 100 % & mehr"
-    finding = Finding("missing_birthplace", rules.LOW, "No birthplace.", [])
+    finding = Finding(
+        "nation_nonstandard_format", rules.LOW, "Nation is not a country code.", []
+    )
     view = SuppressionView()
     view.add_article(title, {}, [finding], [])
     document = json_report.build_document({title: [finding]}, view, _run())
@@ -217,7 +224,9 @@ def test_article_urls_are_url_encoded():
 
 
 def test_article_url_of_title_with_umlaut_and_parentheses():
-    finding = Finding("missing_birthplace", rules.LOW, "No birthplace.", [])
+    finding = Finding(
+        "nation_nonstandard_format", rules.LOW, "Nation is not a country code.", []
+    )
     title = "Jürgen Straub (Leichtathlet)"
     document = json_report.build_document({title: [finding]}, SuppressionView(), _run())
     assert (

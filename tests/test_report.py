@@ -211,7 +211,7 @@ def test_include_suppressed_shows_them_greyed_in_main_table(tmp_path):
 
 
 def test_rules_section_lists_every_rule_with_suppressed_ones_ticked(tmp_path):
-    entry = Suppression("missing_birthplace", reason="not our concern")
+    entry = Suppression("nation_nonstandard_format", reason="not our concern")
     view = SuppressionView(store=SuppressionStore([entry]))
 
     html = _report(tmp_path, {"Athlete": []}, view)
@@ -221,8 +221,8 @@ def test_rules_section_lists_every_rule_with_suppressed_ones_ticked(tmp_path):
     for rule_id in RULE_TITLES:
         assert f'data-rule="{rule_id}"' in section
     assert (
-        '<tr data-key="entry|0" data-suppression="0" data-rule="missing_birthplace">'
-        in section
+        '<tr data-key="entry|0" data-suppression="0" '
+        'data-rule="nation_nonstandard_format">' in section
     )
     assert 'value="not our concern"' in section
     assert section.count(" checked>") == 1
@@ -230,7 +230,10 @@ def test_rules_section_lists_every_rule_with_suppressed_ones_ticked(tmp_path):
 
 def test_existing_suppressions_are_embedded_for_saving(tmp_path):
     store = SuppressionStore(
-        [Suppression("missing_birthplace"), Suppression(FINDING.rule_id, "Athlete")]
+        [
+            Suppression("nation_nonstandard_format"),
+            Suppression(FINDING.rule_id, "Athlete"),
+        ]
     )
     html = _report(tmp_path, {"Athlete": []}, SuppressionView(store=store))
     assert _suppressions_data(html) == json.loads(store.to_json())

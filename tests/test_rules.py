@@ -450,24 +450,11 @@ def test_medal_years_real_bolt_plausible_no_finding(bolt_params):
     assert "medal_implausibly_young" not in ids
 
 
-# ---------------------------------------------------------------------
-# geburtsort / geburtsland
-# ---------------------------------------------------------------------
-
-
-def test_missing_birthplace_is_flagged_when_both_absent():
-    params = {"status": "a"}
-    assert "missing_birthplace" in finding_ids(check(params))
-
-
-def test_missing_birthplace_not_flagged_when_only_country_given():
-    params = {"geburtsland": "[[Deutschland]]"}
-    assert "missing_birthplace" not in finding_ids(check(params))
-
-
-def test_birthplace_real_bolt_present_no_finding(bolt_params):
-    findings = check(bolt_params)
-    assert "missing_birthplace" not in finding_ids(findings)
+def test_missing_birthplace_is_not_flagged():
+    # Missing data isn't a consistency error; the former
+    # missing_birthplace rule was removed in v0.4 (issue #41).
+    assert "missing_birthplace" not in finding_ids(check({"status": "a"}))
+    assert "missing_birthplace" not in rules.RULE_TITLES
 
 
 # ---------------------------------------------------------------------
@@ -620,14 +607,14 @@ def test_finding_filter_combines_disabled_rules_and_fail_on():
 
 
 def test_finding_filter_on_real_findings(bolt_params):
-    # missing_birthplace (low) is the only finding once the birthplace
-    # fields are removed; hiding low findings or disabling the rule must
-    # both suppress it.
-    params = {**bolt_params, "geburtsort": "", "geburtsland": ""}
+    # update_outdated (low) is the only finding once Bolt is marked as
+    # active without a career end (his last update is from 2018); hiding
+    # low findings or disabling the rule must both suppress it.
+    params = {**bolt_params, "status": "a", "karriereende": ""}
     findings = check(params)
-    assert finding_ids(findings) == {"missing_birthplace"}
+    assert finding_ids(findings) == {"update_outdated"}
     assert FindingFilter(fail_on="medium").apply(findings) == []
-    disabled = FindingFilter(disabled_rules=frozenset({"missing_birthplace"}))
+    disabled = FindingFilter(disabled_rules=frozenset({"update_outdated"}))
     assert disabled.apply(findings) == []
 
 
@@ -739,9 +726,9 @@ def test_run_all_checks_skips_check_when_all_its_ids_are_skipped(monkeypatch):
     monkeypatch.setattr(
         rules,
         "CHECK_RULE_IDS",
-        {_raising_check: frozenset({"missing_birthplace"})},
+        {_raising_check: frozenset({"update_outdated"})},
     )
-    assert check({}, skip_rules=frozenset({"missing_birthplace"})) == []
+    assert check({}, skip_rules=frozenset({"update_outdated"})) == []
 
 
 def test_run_all_checks_runs_check_when_only_some_ids_are_skipped():
@@ -754,7 +741,7 @@ def test_run_all_checks_runs_check_when_only_some_ids_are_skipped():
 
 
 def test_run_all_checks_skipped_rule_produces_no_findings():
-    params = {"status": "a"}
-    assert "missing_birthplace" in finding_ids(check(params))
-    skipped = check(params, skip_rules=frozenset({"missing_birthplace"}))
-    assert "missing_birthplace" not in finding_ids(skipped)
+    params = {"status": "a", "update": "2015-01-01"}
+    assert "update_outdated" in finding_ids(check(params))
+    skipped = check(params, skip_rules=frozenset({"update_outdated"}))
+    assert "update_outdated" not in finding_ids(skipped)
